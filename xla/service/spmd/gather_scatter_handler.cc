@@ -610,7 +610,7 @@ absl::StatusOr<HloInstruction*> PartitionGatherIndexPassthroughDimensions(
   if (allow_recursive) {
     VLOG(5) << "[Gather partitioning]: Partitioned as index only";
   }
-  return PartitionedHlo(pgather, gather->shape(), operand.state())
+  return PartitionedHlo(pgather, output_shape, operand.state())
       .Reshard(output_sharding)
       .hlo();
 }

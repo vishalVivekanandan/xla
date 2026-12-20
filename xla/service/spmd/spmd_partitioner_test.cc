@@ -22564,6 +22564,26 @@ ENTRY entry {
                     op::Gather(op::Shape("f32[9,9]"), op::Shape("s32[1,3]"))));
 }
 
+TEST_P(SpmdPartitioningTest, GatherIndexPassthroughWithinOperandPassthrough) {
+  // The operand passthrough dimension and the indices are sharded on the same
+  // mesh axis, so the index passthrough dimension is partitioned within the
+  // device groups of the operand passthrough dimension.
+  absl::string_view hlo = R"hlo(
+HloModule module
+
+ENTRY entry {
+  %input = f32[8,8] parameter(0),
+    sharding={devices=[1,2,4]<=[8] last_tile_dim_replicate}
+  %indices = s32[8,1] constant({{1},{3},{5},{7},{0},{2},{4},{6}}),
+    sharding={devices=[2,1,4]<=[8] last_tile_dim_replicate}
+  ROOT %gather = f32[8,8] gather(%input, %indices), offset_dims={1},
+    collapsed_slice_dims={0}, start_index_map={0}, index_vector_dim=1,
+    slice_sizes={1,8},
+    sharding={devices=[4,2]<=[2,4]T(1,0)}
+})hlo";
+  EXPECT_OK(PartitionAndCheckValues(hlo, /*num_devices=*/8));
+}
+
 TEST_P(SpmdPartitioningTest, GatherReplicatedCorrectOutput) {
   const char* const hlo_string = R"(
 HloModule module
