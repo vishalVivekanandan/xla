@@ -2873,6 +2873,12 @@ absl::Status LiteralBase::Piece::CopyFromProto(const LiteralProto& proto) {
     case PRED:
       ABSL_RETURN_IF_ERROR(CopyFromRepeatedField(data<bool>(), proto.preds()));
       break;
+    case S1: {
+      const std::string& s(proto.s1s());
+      TF_RET_CHECK(data<s1>().size() * sizeof(s1) == s.size());
+      memcpy(untyped_data(), s.data(), s.size());
+      break;
+    }
     case S2: {
       const std::string& s(proto.s2s());
       TF_RET_CHECK(data<s2>().size() * sizeof(s2) == s.size());
@@ -2909,6 +2915,12 @@ absl::Status LiteralBase::Piece::CopyFromProto(const LiteralProto& proto) {
       ABSL_RETURN_IF_ERROR(
           CopyFromRepeatedField(data<int64_t>(), proto.s64s()));
       break;
+    case U1: {
+      const std::string& s(proto.u1s());
+      TF_RET_CHECK(data<u1>().size() * sizeof(u1) == s.size());
+      memcpy(untyped_data(), s.data(), s.size());
+      break;
+    }
     case U2: {
       const std::string& s(proto.u2s());
       TF_RET_CHECK(data<u2>().size() * sizeof(u2) == s.size());

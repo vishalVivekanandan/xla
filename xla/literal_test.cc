@@ -2800,6 +2800,10 @@ TEST_F(LiteralUtilTest, ProtoRoundTrip) {
       LiteralUtil::CreateR1<e8m0>({e8m0{1.0}, e8m0{2.0}, e8m0{4.0}});
   auto matrix_pred =
       LiteralUtil::CreateR2<bool>({{true, false, true}, {false, false, true}});
+  auto vector_s1 = LiteralUtil::CreateR1<s1>({s1{-1}, s1{0}, s1{-1}});
+  auto vector_u1 = LiteralUtil::CreateR1<u1>({u1{1}, u1{0}, u1{1}});
+  auto vector_s2 = LiteralUtil::CreateR1<s2>({s2{-2}, s2{1}, s2{-1}});
+  auto vector_u2 = LiteralUtil::CreateR1<u2>({u2{3}, u2{0}, u2{2}});
   auto vector_s4 = LiteralUtil::CreateR1<s4>({s4{-1}, s4{3}, s4{7}});
   auto vector_u4 = LiteralUtil::CreateR1<u4>({u4{1}, u4{3}, u4{15}});
   auto tuple = LiteralUtil::MakeTuple(
@@ -2831,6 +2835,10 @@ TEST_F(LiteralUtilTest, ProtoRoundTrip) {
   EXPECT_EQ(vector_f8e5m3fnu, to_from_proto(vector_f8e5m3fnu));
   EXPECT_EQ(vector_f8e8m0fnu, to_from_proto(vector_f8e8m0fnu));
   EXPECT_EQ(matrix_pred, to_from_proto(matrix_pred));
+  EXPECT_EQ(vector_s1, to_from_proto(vector_s1));
+  EXPECT_EQ(vector_u1, to_from_proto(vector_u1));
+  EXPECT_EQ(vector_s2, to_from_proto(vector_s2));
+  EXPECT_EQ(vector_u2, to_from_proto(vector_u2));
   EXPECT_EQ(vector_s4, to_from_proto(vector_s4));
   EXPECT_EQ(vector_u4, to_from_proto(vector_u4));
   EXPECT_EQ(tuple, to_from_proto(tuple));

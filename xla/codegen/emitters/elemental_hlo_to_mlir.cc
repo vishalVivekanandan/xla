@@ -973,11 +973,52 @@ absl::StatusOr<SmallVector<Value, 1>> EmitConvert(
       return {{out}};
     }
   }
-  if (instr->operand(0)->shape().element_type() == PRED) {
+  auto operand_element_type = instr->operand(0)->shape().element_type();
+  if (operand_element_type == PRED) {
     Value i1 = mlir::arith::CmpIOp::create(
         builder, mlir::arith::CmpIPredicate::ne, in,
         mlir::arith::ConstantIntOp::create(builder, in.getType(), 0));
     in = mlir::arith::ExtUIOp::create(builder, builder.getI8Type(), i1);
+  }
+  // S1 and U1 values are held in an i8 that stores 0 or 1, the same as PRED,
+  // so mapConvertOpToStdScalarOp treats them as booleans: it zero-extends S1
+  // (turning -1 into 1) and narrows to them by comparing with zero instead of
+  // truncating. Convert them here instead.
+  bool from_one_bit_int =
+      operand_element_type == S1 || operand_element_type == U1;
+  bool to_one_bit_int = element_type == S1 || element_type == U1;
+  if ((from_one_bit_int || to_one_bit_int) &&
+      (primitive_util::IsIntegralType(element_type) ||
+       (from_one_bit_int &&
+        primitive_util::IsFloatingPointType(element_type)))) {
+    Value bits = in;
+    if (from_one_bit_int || operand_element_type == PRED) {
+      bits = mlir::arith::TruncIOp::create(builder, builder.getI1Type(), in);
+    }
+    if (to_one_bit_int) {
+      if (!bits.getType().isInteger(1)) {
+        bits =
+            mlir::arith::TruncIOp::create(builder, builder.getI1Type(), bits);
+      }
+      return {{mlir::arith::ExtUIOp::create(builder, result_element_type, bits)
+                   .getResult()}};
+    }
+    bool is_signed = operand_element_type == S1;
+    if (primitive_util::IsFloatingPointType(element_type)) {
+      if (is_signed) {
+        return {
+            {mlir::arith::SIToFPOp::create(builder, result_element_type, bits)
+                 .getResult()}};
+      }
+      return {{mlir::arith::UIToFPOp::create(builder, result_element_type, bits)
+                   .getResult()}};
+    }
+    if (is_signed) {
+      return {{mlir::arith::ExtSIOp::create(builder, result_element_type, bits)
+                   .getResult()}};
+    }
+    return {{mlir::arith::ExtUIOp::create(builder, result_element_type, bits)
+                 .getResult()}};
   }
   auto out = mhlo::MhloOpToStdScalarOp::mapConvertOpToStdScalarOp(
       builder.getLoc(), result_type_with_sign, result_element_type, arg_types,

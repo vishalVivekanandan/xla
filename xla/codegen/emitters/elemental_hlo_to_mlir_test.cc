@@ -1464,6 +1464,70 @@ TEST_F(ElementalHloToMlirTest, ConvertS8ToPred) {
   )"));
 }
 
+TEST_F(ElementalHloToMlirTest, ConvertOneBitIntegers) {
+  // s1 and u1 are held in an i8 that stores 0 or 1. s1 must be sign-extended
+  // from its one bit, unlike pred.
+  EXPECT_OK(Run(R"(
+    ENTRY main {
+      p0 = s1[4] parameter(0)
+      ROOT convert = s8[4] convert(p0)
+    })",
+                R"(
+    // CHECK:      @main_convert(
+    // CHECK-NOT:    arith.cmpi
+    // CHECK:        %[[BIT:.*]] = arith.trunci %{{.*}} : i8 to i1
+    // CHECK:        %[[RET:.*]] = arith.extsi %[[BIT]] : i1 to i8
+    // CHECK:        return %[[RET]] : i8
+  )"));
+  EXPECT_OK(Run(R"(
+    ENTRY main {
+      p0 = u1[4] parameter(0)
+      ROOT convert = s32[4] convert(p0)
+    })",
+                R"(
+    // CHECK:      @main_convert(
+    // CHECK:        %[[BIT:.*]] = arith.trunci %{{.*}} : i8 to i1
+    // CHECK:        %[[RET:.*]] = arith.extui %[[BIT]] : i1 to i32
+    // CHECK:        return %[[RET]] : i32
+  )"));
+  EXPECT_OK(Run(R"(
+    ENTRY main {
+      p0 = s1[4] parameter(0)
+      ROOT convert = f32[4] convert(p0)
+    })",
+                R"(
+    // CHECK:      @main_convert(
+    // CHECK:        %[[BIT:.*]] = arith.trunci %{{.*}} : i8 to i1
+    // CHECK:        %[[RET:.*]] = arith.sitofp %[[BIT]] : i1 to f32
+    // CHECK:        return %[[RET]] : f32
+  )"));
+  // Narrowing to s1 or u1 truncates like other integer conversions.
+  EXPECT_OK(Run(R"(
+    ENTRY main {
+      p0 = s32[4] parameter(0)
+      ROOT convert = s1[4] convert(p0)
+    })",
+                R"(
+    // CHECK:      @main_convert(
+    // CHECK-NOT:    arith.cmpi
+    // CHECK:        %[[BIT:.*]] = arith.trunci %{{.*}} : i32 to i1
+    // CHECK:        %[[RET:.*]] = arith.extui %[[BIT]] : i1 to i8
+    // CHECK:        return %[[RET]] : i8
+  )"));
+  EXPECT_OK(Run(R"(
+    ENTRY main {
+      p0 = s4[4] parameter(0)
+      ROOT convert = u1[4] convert(p0)
+    })",
+                R"(
+    // CHECK:      @main_convert(
+    // CHECK-NOT:    arith.cmpi
+    // CHECK:        %[[BIT:.*]] = arith.trunci %{{.*}} : i4 to i1
+    // CHECK:        %[[RET:.*]] = arith.extui %[[BIT]] : i1 to i8
+    // CHECK:        return %[[RET]] : i8
+  )"));
+}
+
 TEST_F(ElementalHloToMlirTest, ConvertToUnsigned64Saturation) {
   EXPECT_OK(Run(R"(
     ENTRY main {

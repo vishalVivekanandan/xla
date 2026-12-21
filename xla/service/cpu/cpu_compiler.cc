@@ -750,6 +750,14 @@ absl::Status CpuCompiler::RunHloPassesThroughLayoutAssn(
   pipeline.AddPass<FloatNormalization>(&s4_support);
   FloatSupport u4_support(U4, U8);
   pipeline.AddPass<FloatNormalization>(&u4_support);
+  FloatSupport s2_support(S2, S8);
+  pipeline.AddPass<FloatNormalization>(&s2_support);
+  FloatSupport u2_support(U2, U8);
+  pipeline.AddPass<FloatNormalization>(&u2_support);
+  FloatSupport s1_support(S1, S8);
+  pipeline.AddPass<FloatNormalization>(&s1_support);
+  FloatSupport u1_support(U1, U8);
+  pipeline.AddPass<FloatNormalization>(&u1_support);
   FloatSupport f4e2m1fn_support(F4E2M1FN, F16);
   pipeline.AddPass<FloatNormalization>(&f4e2m1fn_support);
   FloatSupport f8e8m0fnu_support(F8E8M0FNU, F32);
