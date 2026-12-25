@@ -420,6 +420,7 @@ absl::Status SpmdPartitioningVisitor::HandleFft(HloInstruction* hlo) {
 
   auto partitioned_input =
       GetPartitionedHlo(hlo->operand(0))
+          .Reshard(hlo->sharding())
           .PadWithValue(CreateR0WithType(hlo->shape().element_type(), 0, &b_));
 
   const int64_t padded_size_per_partition =

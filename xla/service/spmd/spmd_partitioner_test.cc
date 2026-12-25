@@ -18971,6 +18971,25 @@ ENTRY entry {
       AllOf(op::GetTupleElement(op::While()), op::Shape("c128[1,1,3]")));
 }
 
+// The FFT operand has a different sharding than the FFT, so the handler must
+// reshard it before the distributed transform.
+TEST_P(SpmdPartitioningTest, Fft3DReshardsOperand) {
+  absl::string_view hlo_string = R"(
+HloModule module
+
+ENTRY entry {
+  input = c64[1,1,4] parameter(0), sharding={replicated}
+  ROOT fft = c64[1,1,4] fft(input), fft_type=FFT, fft_length={4},
+    sharding={devices=[1,1,2]<=[2]}
+}
+)";
+
+  ASSERT_OK_AND_ASSIGN(auto module,
+                       PartitionComputation(hlo_string, /*num_devices=*/2));
+  EXPECT_THAT(module->entry_computation()->root_instruction(),
+              AllOf(op::GetTupleElement(op::While()), op::Shape("c64[1,1,2]")));
+}
+
 TEST_P(SpmdPartitioningTest, FftBatchDimension) {
   absl::string_view hlo_string = R"(
 HloModule module
