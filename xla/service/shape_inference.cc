@@ -705,7 +705,7 @@ absl::StatusOr<DimAndBound> InferMostSpecificDimAndBound(int64_t dim,
         operand_bits, random_bits);
   }
 
-  if (!ShapeUtil::EqualIgnoringElementType(operand_shape, random_shape)) {
+  if (!ShapeUtil::CompatibleIgnoringElementType(operand_shape, random_shape)) {
     return InvalidArgument(
         "Stochastic convert operand shape does not match random tensor shape: "
         "%s vs %s.",

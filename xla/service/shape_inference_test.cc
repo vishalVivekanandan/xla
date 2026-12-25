@@ -3607,6 +3607,20 @@ TEST_F(ShapeInferenceTest, InferStochasticConvertShape) {
   EXPECT_TRUE(ShapeUtil::Equal(*inferred_sr_shape, expected_shape));
 }
 
+// Layouts do not take part in shape compatibility, e.g. when one input is a
+// transpose.
+TEST_F(ShapeInferenceTest, InferStochasticConvertShapeWithDifferentLayouts) {
+  const Shape operand =
+      ShapeUtil::MakeShapeWithDenseLayout(F32, {3, 2}, {0, 1});
+  const Shape random = ShapeUtil::MakeShapeWithDenseLayout(U32, {3, 2}, {1, 0});
+
+  ASSERT_OK_AND_ASSIGN(
+      const Shape inferred_shape,
+      ShapeInference::InferStochasticConvertShape(operand, random, S32));
+  EXPECT_TRUE(
+      ShapeUtil::Compatible(inferred_shape, ShapeUtil::MakeShape(S32, {3, 2})));
+}
+
 TEST_F(ShapeInferenceTest, InvalidStochasticConvert_MismatchRandomElementType) {
   const Shape operand = ShapeUtil::MakeShape(F32, {4, 3});
   const Shape random = ShapeUtil::MakeShape(U16, {4, 3});
