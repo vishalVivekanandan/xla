@@ -163,14 +163,25 @@ HloInstruction* ShuffleWithinEachPartitionUsingOneHot(HloInstruction* hlo,
 // If partition 0 has {0, 2, 1, 3}, partition 1 has {4, 0, 5, 0} and
 // num partitions is 2, after all-to-all, partition 0 will have {0, 2, 4, 0}
 // and partition 1 will have {1, 3, 5, 0}.
+// Partitions take part in the order of their tiles along the last dimension,
+// which need not be the order of their IDs.
 HloInstruction* ShuffleDataWithAllToAll(
-    HloInstruction* hlo, int64_t num_partitions,
+    HloInstruction* hlo, const HloSharding& sharding,
     const SPMDCollectiveOpsCreator& collective_ops_creator,
     int64_t* next_channel_id, SpmdBuilder* b) {
-  IotaReplicaGroupList groups(1, num_partitions);
+  const HloSharding tile_based_sharding =
+      sharding.UseNamedShardingLeaf()
+          ? HloSharding::V3ToV2Sharding(sharding.named_sharding())
+          : sharding;
+  // The last dimension is sharded across all partitions, so the tile
+  // assignment lists every partition in tile order.
+  ReplicaGroup group;
+  for (int64_t device : tile_based_sharding.tile_assignment().array()) {
+    group.add_replica_ids(device);
+  }
   return collective_ops_creator.create_all_to_all(
-      b, {hlo}, groups, (*next_channel_id)++,
-      hlo->shape().dimensions().size() - 1);
+      b, {hlo}, CollectiveDeviceList(std::vector<ReplicaGroup>{group}),
+      (*next_channel_id)++, hlo->shape().dimensions().size() - 1);
 }
 
 HloInstruction* GetCorrectionFactor(HloInstruction* hlo, int64_t num_partitions,
@@ -477,10 +488,16 @@ absl::Status SpmdPartitioningVisitor::HandleFft(HloInstruction* hlo) {
   // num partitions is 2, after all-to-all, partition 0 will have {0, 2, 4, 0}
   // and partition 1 will have {1, 3, 5, 0}.
   result = ShuffleDataWithAllToAll(
-      result, num_partitions_, partitioned_input.state().collective_ops_creator,
+      result, hlo->sharding(), partitioned_input.state().collective_ops_creator,
       partitioned_input.state().next_channel_id, partitioned_input.state().b);
   // 1.d Slice valid data in each partition.
   result = SliceValidData(result, partitioned_input.hlo()->shape(), &b_);
+
+  // The phase factors below depend on the position of the partition's tile
+  // along the FFT dimension, not on its partition ID.
+  HloInstruction* tile_position = MakeTiledPartitionOrdinals(
+      hlo->sharding(), partitioned_input.state().partition_id,
+      partitioned_input.state().b)[hlo->shape().dimensions().size() - 1];
 
   // 2. Do local fft transform.
   auto partitioned_fft_length = hlo->fft_length();
@@ -490,17 +507,15 @@ absl::Status SpmdPartitioningVisitor::HandleFft(HloInstruction* hlo) {
 
   // Multiply by correct factor for local phase ajustment.
   auto correction_factor = GetCorrectionFactor(
-      result, num_partitions_, partitioned_input.state().partition_id,
-      partitioned_input.state().b);
+      result, num_partitions_, tile_position, partitioned_input.state().b);
   result = b_.AddInstruction(HloInstruction::CreateBinary(
       result->shape(), HloOpcode::kMultiply, result, correction_factor));
 
   // 3. Second phase FFT with collective permute. fft_length = num_partitions.
   result = GetFinalFftUsingCollectivePermute(
       result, hlo->sharding(), partitioned_input.state().collective_ops_creator,
-      num_partitions_, partitioned_input.state().partition_id,
-      partitioned_input.state().next_channel_id, module_,
-      partitioned_input.state().b);
+      num_partitions_, tile_position, partitioned_input.state().next_channel_id,
+      module_, partitioned_input.state().b);
 
   SetPartitionedHlo(hlo, result);
   return absl::OkStatus();

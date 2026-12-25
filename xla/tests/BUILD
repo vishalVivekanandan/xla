@@ -3993,6 +3993,32 @@ xla_test(
 )
 
 xla_test(
+    name = "fft_spmd_test",
+    srcs = ["fft_spmd_test.cc"],
+    args = ["--xla_force_host_platform_device_count=4"],
+    backends = ["cpu"],
+    deps = [
+        ":hlo_test_base",
+        ":literal_test_util",
+        ":xla_internal_test_main",
+        "//xla:array3d",
+        "//xla:error_spec",
+        "//xla:literal",
+        "//xla:literal_util",
+        "//xla:types",
+        "//xla/hlo/ir:hlo",
+        "//xla/service:device_assignment",
+        "//xla/service:hlo_module_config",
+        "@com_google_absl//absl/status:status_macros",
+        "@com_google_absl//absl/status:status_matchers",
+        "@com_google_absl//absl/status:statusor",
+        "@com_google_absl//absl/strings",
+        "@com_google_absl//absl/strings:string_view",
+        "@com_google_googletest//:gtest",
+    ],
+)
+
+xla_test(
     name = "scatter_spmd_test",
     srcs = ["scatter_spmd_test.cc"],
     args = ["--xla_force_host_platform_device_count=4"],
